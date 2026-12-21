@@ -31,6 +31,30 @@ services:
       timeout: 5s
       retries: 10
 
+  app:
+    build: .
+    container_name: vehicle-access-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://admin:localdevpassword@postgres:5432/vehicle_access
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-docker-jwt-secret-change-in-railway-2026
+      QR_SIGNING_SECRET: local-docker-qr-secret-change-in-railway-2026
+      AUTO_SEED: "true"
+      DEMO_MODE: "true"
+      COOKIE_SECURE: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   postgres_data:
   redis_data:

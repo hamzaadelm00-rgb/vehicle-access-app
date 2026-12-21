@@ -13,17 +13,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vehicle Access System",
-  description: "Site vehicle access and permit management system",
+  title: "Ta'awon P3: VMS — Vehicle Management System",
+  description: "Site vehicle access, security clearance, and gate verification system",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#F4F6F9] text-slate-800">
+        {children}
+      </body>
     </html>
   );
 }

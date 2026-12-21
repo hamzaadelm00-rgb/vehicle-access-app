@@ -128,3 +128,35 @@
     @apply font-sans;
   }
 }
+
+.form-input-vms {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.8125rem;
+  color: #1e293b;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form-input-vms:focus {
+  border-color: #0f294a;
+  box-shadow: 0 0 0 3px rgba(15, 41, 74, 0.12);
+}
+
+@keyframes vms-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: vms-fade-in 0.2s ease-out forwards;
+}

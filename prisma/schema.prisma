@@ -1,15 +1,164 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// Prisma schema for Ta'awon P3: VMS (Site Vehicle Access System)
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMINISTRATOR
+  GATE_SECURITY
+  EMPLOYEE
+}
+
+enum ApplicationStatus {
+  PENDING_SECURITY_CLEARANCE
+  APPROVED
+  REJECTED
+  NON_GRATA
+}
+
+enum FileCategory {
+  CONSOLIDATED_PDF
+  VEHICLE_PHOTO
+}
+
+enum GateVerdict {
+  AUTHORIZED
+  PENDING_OR_REJECTED
+  NOT_FOUND
+  BLACKLISTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole @default(EMPLOYEE)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Company {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model UploadedFile {
+  id           String       @id @default(cuid())
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  category     FileCategory
+  data         Bytes
+  createdAt    DateTime     @default(now())
+
+  applicationPdf   VehicleApplication? @relation("ApplicationPdf")
+  applicationPhoto VehicleApplication? @relation("ApplicationPhoto")
+}
+
+model VehicleApplication {
+  id                  String            @id @default(cuid())
+  appId               Int               @unique @default(autoincrement())
+  submittedAt         DateTime          @default(now())
+  status              ApplicationStatus @default(PENDING_SECURITY_CLEARANCE)
+  workflowType        String            @default("Vehicle Access Pass")
+  formVariant         String            @default("Full Registration")
+  fullName            String
+  email               String            @default("")
+  mobile              String
+  whatsapp            String            @default("")
+  govIdType           String            @default("Iqama")
+  govIdNumber         String
+  driversIdNumber     String            @default("")
+  jobTrade            String            @default("")
+  employeeNumber      String            @default("")
+  employeeCardCode    String
+  organization        String
+  subcontractor       String            @default("")
+  thirdPartySponsor   String            @default("No")
+  dateJoined          String            @default("")
+  reportsTo           String            @default("")
+  iqamaExpiry         String            @default("")
+  passportExpiry      String            @default("")
+  insuranceExpiry     String            @default("")
+  gender              String            @default("Male")
+  nationality         String            @default("")
+  dateOfBirth         String            @default("")
+  passportNumber      String            @default("")
+  language            String            @default("Arabic / English")
+  safetyInductionDate String            @default("")
+  sponsorName         String            @default("")
+  submittedBy         String            @default("Self Portal")
+  submittedByUserId   String?
+  plateLettersAr      String            @default("")
+  plateLettersEn      String            @default("")
+  plateNumbers        String
+  plateNormalizedEn   String            @default("")
+  plateNormalizedAr   String            @default("")
+  registrationInfo    String            @default("")
+  permitNumber        String            @default("")
+  qrToken             String            @unique
+  documentsPdfName    String            @default("")
+  documentsPdfFileId  String?           @unique
+  documentsPdfFile    UploadedFile?     @relation("ApplicationPdf", fields: [documentsPdfFileId], references: [id], onDelete: SetNull)
+  vehiclePhotoName    String            @default("")
+  vehiclePhotoFileId  String?           @unique
+  vehiclePhotoFile    UploadedFile?     @relation("ApplicationPhoto", fields: [vehiclePhotoFileId], references: [id], onDelete: SetNull)
+  approvedByUserId    String?
+  approvedAt          DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([status])
+  @@index([govIdNumber])
+  @@index([employeeCardCode])
+  @@index([plateNumbers])
+  @@index([plateNormalizedEn])
+  @@index([organization])
+}
+
+model NonGrataEntry {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  plateLettersAr    String   @default("")
+  plateLettersEn    String   @default("")
+  plateNumbers      String   @default("")
+  plateNormalizedEn String   @default("")
+  plateNormalizedAr String   @default("")
+  govIdNumber       String   @default("")
+  fullName          String   @default("Flagged Individual")
+  organization      String   @default("External / Unspecified")
+  reason            String
+  dateFlagged       String
+  isActive          Boolean  @default(true)
+  createdByUserId   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([plateNumbers])
+  @@index([govIdNumber])
+}
+
+model GateScanLog {
+  id                  String      @id @default(cuid())
+  query               String
+  verdict             GateVerdict
+  matchedAppId        Int?
+  matchedNonGrataCode String?
+  scannedByUserId     String?
+  scannedAt           DateTime    @default(now())
+
+  @@index([scannedAt])
 }

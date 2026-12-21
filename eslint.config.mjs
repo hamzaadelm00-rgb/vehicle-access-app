@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Unmodified prototype kept for reference only.
     "reference/**",
+    "src/generated/**",
   ]),
 ]);
 
