@@ -86,7 +86,9 @@ export function VmsShell({
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [applications, setApplications] = useState<ApplicationDTO[]>([]);
+  const [sampleApps, setSampleApps] = useState<ApplicationDTO[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [companies, setCompanies] = useState<CompanyDTO[]>([]);
   const [nonGrataList, setNonGrataList] = useState<NonGrataDTO[]>([]);
   const [adminStats, setAdminStats] = useState<AdminStatsDTO | null>(null);
@@ -107,10 +109,11 @@ export function VmsShell({
     const reqs: Promise<void>[] = [];
 
     reqs.push(
-      fetch("/api/applications")
+      fetch("/api/applications?limit=8")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (d?.applications) setApplications(d.applications);
+          if (d?.applications) setSampleApps(d.applications);
+          if (typeof d?.counts?.all === "number") setTotalCount(d.counts.all);
         })
     );
 
@@ -166,7 +169,8 @@ export function VmsShell({
   const handleSignOut = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
-    setApplications([]);
+    setSampleApps([]);
+    setTotalCount(0);
     setCompanies([]);
     setNonGrataList([]);
     setAdminStats(null);
@@ -176,8 +180,16 @@ export function VmsShell({
   const refreshData = async (silent = false) => {
     if (!user) return;
     await loadAllData(user);
+    setRefreshKey((k) => k + 1);
     if (!silent) showToast("Application list synchronized.", "info");
   };
+
+  const handleCountsSync = useCallback(
+    (counts: { pending: number; approved: number; all: number }) => {
+      setTotalCount(counts.all);
+    },
+    []
+  );
 
   const handleApprove = async (appId: number, customPermit?: string) => {
     const res = await fetch(`/api/applications/${appId}/approve`, {
@@ -191,8 +203,9 @@ export function VmsShell({
       return;
     }
     const updated = data.application as ApplicationDTO;
-    setApplications((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
+    setSampleApps((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
     if (selectedApp?.appId === appId) setSelectedApp(updated);
+    setRefreshKey((k) => k + 1);
     showToast(`Application #${appId} approved and synced with Gate Security.`, "success");
     if (user?.role === "ADMINISTRATOR") {
       fetch("/api/admin/stats")
@@ -209,8 +222,9 @@ export function VmsShell({
       return;
     }
     const updated = data.application as ApplicationDTO;
-    setApplications((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
+    setSampleApps((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
     if (selectedApp?.appId === appId) setSelectedApp(updated);
+    setRefreshKey((k) => k + 1);
     showToast(`Application #${appId} marked as Rejected.`, "warning");
     if (user?.role === "ADMINISTRATOR") {
       fetch("/api/admin/stats")
@@ -231,8 +245,9 @@ export function VmsShell({
       return;
     }
     const updated = data.application as ApplicationDTO;
-    setApplications((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
+    setSampleApps((prev) => prev.map((a) => (a.appId === appId ? updated : a)));
     if (selectedApp?.appId === appId) setSelectedApp(updated);
+    setRefreshKey((k) => k + 1);
     showToast(`Permit number updated for #${appId}.`, "success");
   };
 
@@ -405,7 +420,7 @@ export function VmsShell({
             <span>Database Sync</span>
             <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Live ({applications.length})
+              Live ({totalCount})
             </span>
           </div>
         </div>
@@ -469,9 +484,11 @@ export function VmsShell({
             <>
               {activeTab === "dashboard" && (
                 <ActionDashboard
-                  applications={applications}
+                  companies={companies}
                   userRole={user.role}
                   userRoleLabel={user.roleLabel}
+                  refreshKey={refreshKey}
+                  onCountsSync={handleCountsSync}
                   onView={(app) => setSelectedApp(app)}
                   onApprove={(id) => void handleApprove(id)}
                   onReject={(id) => void handleReject(id)}
@@ -495,7 +512,7 @@ export function VmsShell({
 
               {activeTab === "gate" && (
                 <GateSecurityScanner
-                  applications={applications}
+                  applications={sampleApps}
                   nonGrataCount={nonGrataList.length}
                 />
               )}

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ApplicationStatus, FileCategory } from "@/generated/prisma/client";
+import { ApplicationStatus, FileCategory, Prisma } from "@/generated/prisma/client";
 import { requireApiAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildQrToken } from "@/lib/qr";
@@ -47,6 +47,68 @@ function formValue(formData: FormData, key: string): string {
   return typeof val === "string" ? val : "";
 }
 
+function getUtcDateBounds() {
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const in30 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 30));
+  const in30DaysStr = in30.toISOString().slice(0, 10);
+  return { todayStr, in30DaysStr };
+}
+
+function buildExpiryWhere(
+  expiryParam: string,
+  todayStr: string,
+  in30DaysStr: string
+): Prisma.VehicleApplicationWhereInput | null {
+  const activeStatuses: Prisma.VehicleApplicationWhereInput = {
+    status: {
+      in: [ApplicationStatus.PENDING_SECURITY_CLEARANCE, ApplicationStatus.APPROVED],
+    },
+  };
+
+  const expiredCondition: Prisma.VehicleApplicationWhereInput = {
+    OR: [
+      { AND: [{ iqamaExpiry: { not: "" } }, { iqamaExpiry: { lt: todayStr } }] },
+      { AND: [{ passportExpiry: { not: "" } }, { passportExpiry: { lt: todayStr } }] },
+      { AND: [{ insuranceExpiry: { not: "" } }, { insuranceExpiry: { lt: todayStr } }] },
+    ],
+  };
+
+  const expiringSoonCondition: Prisma.VehicleApplicationWhereInput = {
+    OR: [
+      {
+        AND: [
+          { iqamaExpiry: { gte: todayStr } },
+          { iqamaExpiry: { lte: in30DaysStr } },
+        ],
+      },
+      {
+        AND: [
+          { passportExpiry: { gte: todayStr } },
+          { passportExpiry: { lte: in30DaysStr } },
+        ],
+      },
+      {
+        AND: [
+          { insuranceExpiry: { gte: todayStr } },
+          { insuranceExpiry: { lte: in30DaysStr } },
+        ],
+      },
+    ],
+  };
+
+  if (expiryParam === "expired") {
+    return { AND: [activeStatuses, expiredCondition] };
+  }
+  if (expiryParam === "expiring30") {
+    return { AND: [activeStatuses, expiringSoonCondition] };
+  }
+  if (expiryParam === "issues") {
+    return { AND: [activeStatuses, { OR: [expiredCondition, expiringSoonCondition] }] };
+  }
+  return null;
+}
+
 export async function GET(request: Request) {
   const auth = await requireApiAuth();
   if (auth.errorResponse) return auth.errorResponse;
@@ -54,33 +116,73 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status") || "all";
+    const orgParam = (searchParams.get("org") || "").trim();
+    const expiryParam = (searchParams.get("expiry") || "all").trim();
     const search = (searchParams.get("search") || "").trim();
     const pageRaw = Number(searchParams.get("page") || "1");
     const limitRaw = Number(searchParams.get("limit") || "0");
     const page = Number.isFinite(pageRaw) && pageRaw > 0 ? Math.floor(pageRaw) : 1;
-    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 200) : 0;
+    const limit =
+      Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 100) : 0;
 
-    const where: Record<string, unknown> = {};
+    const { todayStr, in30DaysStr } = getUtcDateBounds();
+    const conditions: Prisma.VehicleApplicationWhereInput[] = [];
+
     if (statusParam === "pending") {
-      where.status = ApplicationStatus.PENDING_SECURITY_CLEARANCE;
+      conditions.push({ status: ApplicationStatus.PENDING_SECURITY_CLEARANCE });
     } else if (statusParam === "approved") {
-      where.status = ApplicationStatus.APPROVED;
+      conditions.push({ status: ApplicationStatus.APPROVED });
+    }
+
+    if (orgParam && orgParam !== "all") {
+      conditions.push({ organization: orgParam });
     }
 
     if (search) {
       const normalized = normalizeSearchToken(search);
-      where.OR = [
+      const numericCandidate = search.replace(/^#/, "").trim();
+      const orClauses: Prisma.VehicleApplicationWhereInput[] = [
         { fullName: { contains: search, mode: "insensitive" } },
         { organization: { contains: search, mode: "insensitive" } },
         { govIdNumber: { contains: search, mode: "insensitive" } },
         { employeeCardCode: { contains: search, mode: "insensitive" } },
         { plateNumbers: { contains: search, mode: "insensitive" } },
+        { plateLettersEn: { contains: search, mode: "insensitive" } },
+        { plateLettersAr: { contains: search, mode: "insensitive" } },
         { plateNormalizedEn: { contains: normalized, mode: "insensitive" } },
         { plateNormalizedAr: { contains: normalized, mode: "insensitive" } },
+        { permitNumber: { contains: search, mode: "insensitive" } },
+        { qrToken: { contains: search, mode: "insensitive" } },
       ];
+      if (/^\d+$/.test(numericCandidate)) {
+        const parsedId = Number(numericCandidate);
+        if (Number.isInteger(parsedId) && parsedId > 0) {
+          orClauses.push({ appId: parsedId });
+        }
+      }
+      conditions.push({ OR: orClauses });
     }
 
-    const [records, total, pendingCount, approvedCount, allCount] = await Promise.all([
+    const expiryWhere = buildExpiryWhere(expiryParam, todayStr, in30DaysStr);
+    if (expiryWhere) {
+      conditions.push(expiryWhere);
+    }
+
+    const where: Prisma.VehicleApplicationWhereInput =
+      conditions.length > 0 ? { AND: conditions } : {};
+
+    const expiredSummaryWhere = buildExpiryWhere("expired", todayStr, in30DaysStr)!;
+    const expiringSummaryWhere = buildExpiryWhere("expiring30", todayStr, in30DaysStr)!;
+
+    const [
+      records,
+      total,
+      pendingCount,
+      approvedCount,
+      allCount,
+      expiredCount,
+      expiringSoonCount,
+    ] = await Promise.all([
       prisma.vehicleApplication.findMany({
         where,
         orderBy: { appId: "desc" },
@@ -94,7 +196,12 @@ export async function GET(request: Request) {
         where: { status: ApplicationStatus.APPROVED },
       }),
       prisma.vehicleApplication.count(),
+      prisma.vehicleApplication.count({ where: expiredSummaryWhere }),
+      prisma.vehicleApplication.count({ where: expiringSummaryWhere }),
     ]);
+
+    const effectiveLimit = limit > 0 ? limit : Math.max(1, total);
+    const totalPages = Math.max(1, Math.ceil(total / effectiveLimit));
 
     return NextResponse.json({
       applications: records.map(serializeApplication),
@@ -103,7 +210,14 @@ export async function GET(request: Request) {
         approved: approvedCount,
         all: allCount,
       },
+      expirySummary: {
+        expiredCount,
+        expiringSoonCount,
+      },
       total,
+      page,
+      limit,
+      totalPages,
     });
   } catch (err) {
     console.error("[Applications] GET error:", err);

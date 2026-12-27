@@ -103,6 +103,25 @@ export interface GateVerdictResponse {
   };
 }
 
+export interface ExpirySummaryDTO {
+  expiredCount: number;
+  expiringSoonCount: number;
+}
+
+export interface ApplicationsPageResponse {
+  applications: ApplicationDTO[];
+  counts: {
+    pending: number;
+    approved: number;
+    all: number;
+  };
+  expirySummary: ExpirySummaryDTO;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface AdminStatsDTO {
   total: number;
   approved: number;
@@ -174,12 +193,30 @@ export function formatDisplayTimestamp(dateInput: Date | string): string {
 }
 
 export function isDateExpired(dateStr: string | null | undefined): boolean {
-  if (!dateStr) return false;
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return target < today;
+  return getExpiryState(dateStr) === "expired";
+}
+
+export function getExpiryState(
+  dateStr: string | null | undefined
+): "expired" | "expiring-soon" | "valid" | "none" {
+  if (!dateStr || !dateStr.trim()) return "none";
+  const trimmed = dateStr.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return "none";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (parsed < today) return "expired";
+    const in30 = new Date(today);
+    in30.setDate(in30.getDate() + 30);
+    return parsed <= in30 ? "expiring-soon" : "valid";
+  }
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  if (trimmed < todayStr) return "expired";
+  const in30 = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 30));
+  const in30Str = in30.toISOString().slice(0, 10);
+  return trimmed <= in30Str ? "expiring-soon" : "valid";
 }
 
 export function canRoleAccessTab(role: UserRoleKey, tabId: string): boolean {

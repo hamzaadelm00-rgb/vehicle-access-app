@@ -21,27 +21,28 @@ export async function GET(request: Request) {
   }
 
   const qrCheck = extractAndVerifyQrToken(rawQuery);
-  const q = normalizeSearchToken(qrCheck.token);
+  const tokenText = qrCheck.token.trim();
+  const q = normalizeSearchToken(tokenText);
   if (!q) {
     const idle: GateVerdictResponse = { type: "idle", query: rawQuery };
     return NextResponse.json(idle);
   }
 
-  // Priority 1: Check active Non Grata blacklist first
-  const activeBans = await prisma.nonGrataEntry.findMany({
-    where: { isActive: true },
+  // Priority 1: Check active Non Grata blacklist directly in PostgreSQL
+  const bannedMatch = await prisma.nonGrataEntry.findFirst({
+    where: {
+      isActive: true,
+      OR: [
+        { plateNumbers: { contains: q, mode: "insensitive" } },
+        { plateLettersEn: { contains: q, mode: "insensitive" } },
+        { plateLettersAr: { contains: q, mode: "insensitive" } },
+        { plateLettersAr: { contains: tokenText, mode: "insensitive" } },
+        { plateNormalizedEn: { contains: q, mode: "insensitive" } },
+        { plateNormalizedAr: { contains: q, mode: "insensitive" } },
+        { govIdNumber: { contains: q, mode: "insensitive" } },
+      ],
+    },
     orderBy: { createdAt: "desc" },
-  });
-
-  const bannedMatch = activeBans.find((ban) => {
-    return (
-      (ban.plateNumbers && normalizeSearchToken(ban.plateNumbers).includes(q)) ||
-      (ban.plateLettersEn && normalizeSearchToken(ban.plateLettersEn).includes(q)) ||
-      (ban.plateLettersAr && normalizeSearchToken(ban.plateLettersAr).includes(q)) ||
-      (ban.plateNormalizedEn && ban.plateNormalizedEn.includes(q)) ||
-      (ban.plateNormalizedAr && ban.plateNormalizedAr.includes(q)) ||
-      (ban.govIdNumber && normalizeSearchToken(ban.govIdNumber).includes(q))
-    );
   });
 
   if (bannedMatch) {
@@ -73,22 +74,23 @@ export async function GET(request: Request) {
     return NextResponse.json(res);
   }
 
-  // Priority 2: Search Vehicle Applications
-  const apps = await prisma.vehicleApplication.findMany({
+  // Priority 2: Search Vehicle Applications directly in PostgreSQL
+  const matchedApp = await prisma.vehicleApplication.findFirst({
+    where: {
+      OR: [
+        { plateNumbers: { contains: q, mode: "insensitive" } },
+        { plateLettersEn: { contains: q, mode: "insensitive" } },
+        { plateLettersAr: { contains: q, mode: "insensitive" } },
+        { plateLettersAr: { contains: tokenText, mode: "insensitive" } },
+        { plateNormalizedEn: { contains: q, mode: "insensitive" } },
+        { plateNormalizedAr: { contains: q, mode: "insensitive" } },
+        { qrToken: { contains: tokenText, mode: "insensitive" } },
+        { employeeCardCode: { contains: tokenText, mode: "insensitive" } },
+        { employeeCardCode: { contains: q, mode: "insensitive" } },
+        { govIdNumber: { contains: q, mode: "insensitive" } },
+      ],
+    },
     orderBy: { appId: "desc" },
-  });
-
-  const matchedApp = apps.find((app) => {
-    return (
-      normalizeSearchToken(app.plateNumbers).includes(q) ||
-      normalizeSearchToken(app.plateLettersEn).includes(q) ||
-      normalizeSearchToken(app.plateLettersAr).includes(q) ||
-      app.plateNormalizedEn.includes(q) ||
-      app.plateNormalizedAr.includes(q) ||
-      normalizeSearchToken(app.qrToken).includes(q) ||
-      normalizeSearchToken(app.employeeCardCode).includes(q) ||
-      normalizeSearchToken(app.govIdNumber).includes(q)
-    );
   });
 
   if (!matchedApp) {
