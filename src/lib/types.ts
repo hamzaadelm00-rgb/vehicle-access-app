@@ -87,6 +87,19 @@ export interface NonGrataDTO {
   dateFlagged: string;
 }
 
+export interface GateScanLogDTO {
+  id: string;
+  query: string;
+  verdict: "AUTHORIZED" | "PENDING_OR_REJECTED" | "NOT_FOUND" | "BLACKLISTED";
+  matchedAppId: number | null;
+  matchedNonGrataCode: string | null;
+  matchedPlate: string;
+  matchedName: string;
+  scannedByName: string;
+  scannedAt: string;
+  scannedAtIso: string;
+}
+
 export interface GateVerdictResponse {
   type: "idle" | "authorized" | "pending-or-rejected" | "not-found" | "blacklisted";
   query: string;
