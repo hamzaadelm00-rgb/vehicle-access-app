@@ -160,3 +160,27 @@
 .animate-fade-in {
   animation: vms-fade-in 0.2s ease-out forwards;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #vms-printable-pass,
+  #vms-printable-pass * {
+    visibility: visible;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  #vms-printable-pass {
+    position: fixed;
+    left: 50%;
+    top: 24px;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    margin: 0;
+    box-shadow: none !important;
+    border: 2px solid #0f294a !important;
+    background: #ffffff !important;
+  }
+}

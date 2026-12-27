@@ -29,6 +29,7 @@ interface ActionDashboardProps {
   onView: (app: ApplicationDTO) => void;
   onApprove: (appId: number) => void;
   onReject: (appId: number) => void;
+  onOpenPass: (app: ApplicationDTO) => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -55,6 +56,7 @@ export function ActionDashboard({
   onView,
   onApprove,
   onReject,
+  onOpenPass,
   onRefresh,
 }: ActionDashboardProps) {
   const [filterTab, setFilterTab] = useState<"pending" | "approved" | "all">("pending");
@@ -483,6 +485,15 @@ export function ActionDashboard({
                           >
                             View
                           </button>
+                          {app.status === "Approved" && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPass(app)}
+                              className="px-3 py-1.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                            >
+                              Pass
+                            </button>
+                          )}
                           <button
                             onClick={() => onApprove(app.appId)}
                             disabled={

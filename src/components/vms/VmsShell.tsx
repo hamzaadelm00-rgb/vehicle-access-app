@@ -30,6 +30,7 @@ import { ApplicationDetailModal } from "./ApplicationDetailModal";
 import { GateSecurityScanner } from "./GateSecurityScanner";
 import { LoginScreen } from "./LoginScreen";
 import { NonGrataPanel } from "./NonGrataPanel";
+import { VehiclePassModal } from "./VehiclePassModal";
 import { VehicleRegistrationForm } from "./VehicleRegistrationForm";
 
 type TabId = "dashboard" | "register" | "gate" | "admin" | "nongrata";
@@ -93,6 +94,7 @@ export function VmsShell({
   const [nonGrataList, setNonGrataList] = useState<NonGrataDTO[]>([]);
   const [adminStats, setAdminStats] = useState<AdminStatsDTO | null>(null);
   const [selectedApp, setSelectedApp] = useState<ApplicationDTO | null>(null);
+  const [passApp, setPassApp] = useState<ApplicationDTO | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone; id: number } | null>(null);
 
   const showToast = useCallback((message: string, tone: ToastTone = "success") => {
@@ -175,6 +177,7 @@ export function VmsShell({
     setNonGrataList([]);
     setAdminStats(null);
     setSelectedApp(null);
+    setPassApp(null);
   };
 
   const refreshData = async (silent = false) => {
@@ -492,6 +495,7 @@ export function VmsShell({
                   onView={(app) => setSelectedApp(app)}
                   onApprove={(id) => void handleApprove(id)}
                   onReject={(id) => void handleReject(id)}
+                  onOpenPass={(app) => setPassApp(app)}
                   onRefresh={() => refreshData(false)}
                 />
               )}
@@ -550,7 +554,12 @@ export function VmsShell({
           onApprove={(id, permit) => void handleApprove(id, permit)}
           onReject={(id) => void handleReject(id)}
           onUpdatePermit={(id, permit) => void handleUpdatePermit(id, permit)}
+          onOpenPass={(app) => setPassApp(app)}
         />
+      )}
+
+      {passApp && (
+        <VehiclePassModal app={passApp} onClose={() => setPassApp(null)} />
       )}
 
       {toast && (

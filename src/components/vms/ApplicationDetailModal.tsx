@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, FileText, X } from "lucide-react";
+import { ExternalLink, FileText, Printer, X } from "lucide-react";
 import { isDateExpired, type ApplicationDTO, type UserRoleKey } from "@/lib/types";
 import { getStatusPillClasses } from "./helpers";
 import { QrPassCard } from "./QrPassCard";
@@ -13,6 +13,7 @@ interface ApplicationDetailModalProps {
   onApprove: (appId: number, permitNumber: string) => void;
   onReject: (appId: number) => void;
   onUpdatePermit: (appId: number, permitNumber: string) => void;
+  onOpenPass?: (app: ApplicationDTO) => void;
 }
 
 export function ApplicationDetailModal({
@@ -22,6 +23,7 @@ export function ApplicationDetailModal({
   onApprove,
   onReject,
   onUpdatePermit,
+  onOpenPass,
 }: ApplicationDetailModalProps) {
   const [permitInput, setPermitInput] = useState(app.permitNumber || "");
   const isAdmin = userRole === "ADMINISTRATOR";
@@ -236,12 +238,24 @@ export function ApplicationDetailModal({
 
         {/* Footer */}
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-300 rounded-lg bg-white"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 border border-slate-300 rounded-lg bg-white"
+            >
+              Close
+            </button>
+            {app.status === "Approved" && onOpenPass && (
+              <button
+                type="button"
+                onClick={() => onOpenPass(app)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F294A] bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                View / Print Pass
+              </button>
+            )}
+          </div>
           {isAdmin && app.status !== "Non Grata" && (
             <div className="flex items-center gap-2">
               <button
