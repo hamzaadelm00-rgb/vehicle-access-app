@@ -30,6 +30,7 @@ import { ApplicationDetailModal } from "./ApplicationDetailModal";
 import { GateSecurityScanner } from "./GateSecurityScanner";
 import { LoginScreen } from "./LoginScreen";
 import { NonGrataPanel } from "./NonGrataPanel";
+import { RejectReasonModal } from "./RejectReasonModal";
 import { VehiclePassModal } from "./VehiclePassModal";
 import { VehicleRegistrationForm } from "./VehicleRegistrationForm";
 
@@ -95,6 +96,7 @@ export function VmsShell({
   const [adminStats, setAdminStats] = useState<AdminStatsDTO | null>(null);
   const [selectedApp, setSelectedApp] = useState<ApplicationDTO | null>(null);
   const [passApp, setPassApp] = useState<ApplicationDTO | null>(null);
+  const [rejectTargetAppId, setRejectTargetAppId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: ToastTone; id: number } | null>(null);
 
   const showToast = useCallback((message: string, tone: ToastTone = "success") => {
@@ -178,6 +180,7 @@ export function VmsShell({
     setAdminStats(null);
     setSelectedApp(null);
     setPassApp(null);
+    setRejectTargetAppId(null);
   };
 
   const refreshData = async (silent = false) => {
@@ -217,8 +220,12 @@ export function VmsShell({
     }
   };
 
-  const handleReject = async (appId: number) => {
-    const res = await fetch(`/api/applications/${appId}/reject`, { method: "POST" });
+  const handleReject = async (appId: number, reason?: string) => {
+    const res = await fetch(`/api/applications/${appId}/reject`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: reason || "" }),
+    });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       showToast(data.error || "Failed to reject application.", "error");
@@ -494,7 +501,7 @@ export function VmsShell({
                   onCountsSync={handleCountsSync}
                   onView={(app) => setSelectedApp(app)}
                   onApprove={(id) => void handleApprove(id)}
-                  onReject={(id) => void handleReject(id)}
+                  onReject={(id) => setRejectTargetAppId(id)}
                   onOpenPass={(app) => setPassApp(app)}
                   onRefresh={() => refreshData(false)}
                 />
@@ -523,6 +530,7 @@ export function VmsShell({
 
               {activeTab === "admin" && (
                 <AdminPanel
+                  currentUserId={user.id}
                   stats={adminStats}
                   companies={companies}
                   onAddCompany={handleAddCompany}
@@ -552,7 +560,7 @@ export function VmsShell({
           userRole={user.role}
           onClose={() => setSelectedApp(null)}
           onApprove={(id, permit) => void handleApprove(id, permit)}
-          onReject={(id) => void handleReject(id)}
+          onReject={(id) => setRejectTargetAppId(id)}
           onUpdatePermit={(id, permit) => void handleUpdatePermit(id, permit)}
           onOpenPass={(app) => setPassApp(app)}
         />
@@ -560,6 +568,14 @@ export function VmsShell({
 
       {passApp && (
         <VehiclePassModal app={passApp} onClose={() => setPassApp(null)} />
+      )}
+
+      {rejectTargetAppId !== null && (
+        <RejectReasonModal
+          appId={rejectTargetAppId}
+          onClose={() => setRejectTargetAppId(null)}
+          onConfirm={(id, reason) => handleReject(id, reason)}
+        />
       )}
 
       {toast && (

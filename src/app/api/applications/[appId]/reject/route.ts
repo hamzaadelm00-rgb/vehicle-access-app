@@ -1,20 +1,35 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { ApplicationStatus } from "@/generated/prisma/client";
 import { requireApiAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { serializeApplication } from "@/lib/serializers";
 
+const rejectSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ appId: string }> }
 ) {
   const auth = await requireApiAuth(["ADMINISTRATOR"]);
   if (auth.errorResponse) return auth.errorResponse;
+  const { user } = auth;
 
   const { appId: rawAppId } = await context.params;
   const appId = Number(rawAppId);
   if (!Number.isInteger(appId) || appId <= 0) {
     return NextResponse.json({ error: "Invalid application ID." }, { status: 400 });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const parsed = rejectSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid rejection payload." },
+      { status: 400 }
+    );
   }
 
   const existing = await prisma.vehicleApplication.findUnique({ where: { appId } });
@@ -31,7 +46,12 @@ export async function POST(
 
   const updated = await prisma.vehicleApplication.update({
     where: { appId },
-    data: { status: ApplicationStatus.REJECTED },
+    data: {
+      status: ApplicationStatus.REJECTED,
+      rejectionReason: parsed.data.reason?.trim() || null,
+      reviewedByName: user.fullName,
+      reviewedAt: new Date(),
+    },
   });
 
   return NextResponse.json({ application: serializeApplication(updated) });

@@ -81,6 +81,7 @@ export async function POST(request: Request) {
         dateFlagged,
         isActive: true,
         createdByUserId: user.id,
+        createdByName: user.fullName,
       },
     });
 

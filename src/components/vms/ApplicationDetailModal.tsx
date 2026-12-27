@@ -63,6 +63,25 @@ export function ApplicationDetailModal({
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6">
+          {/* Rejection Reason Banner */}
+          {app.status === "Rejected" && app.rejectionReason && (
+            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900">
+              <div className="font-bold uppercase tracking-wider text-[10px] text-red-700 mb-1">
+                Rejection Reason
+              </div>
+              <div className="font-medium">{app.rejectionReason}</div>
+            </div>
+          )}
+
+          {/* Decision Audit Trail */}
+          {app.reviewedByName && (
+            <div className="px-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+              Last decision ({app.status}): reviewed by{" "}
+              <strong className="text-slate-800">{app.reviewedByName}</strong>
+              {app.reviewedAt ? ` • ${app.reviewedAt}` : ""}
+            </div>
+          )}
+
           {/* Plate + QR + Permit */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center bg-[#F8FAFC] p-5 rounded-xl border border-slate-200">
             <div className="md:col-span-2 space-y-3">

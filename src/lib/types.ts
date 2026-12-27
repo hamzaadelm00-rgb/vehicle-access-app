@@ -21,6 +21,16 @@ export interface SessionUser {
   roleLabel: UserRoleLabel;
 }
 
+export interface UserAccountDTO {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRoleKey;
+  roleLabel: UserRoleLabel;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface CompanyDTO {
   id: string;
   name: string;
@@ -72,6 +82,9 @@ export interface ApplicationDTO {
   documentsPdfFileId: string | null;
   vehiclePhotoName: string;
   vehiclePhotoFileId: string | null;
+  rejectionReason: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
 }
 
 export interface NonGrataDTO {
@@ -85,6 +98,7 @@ export interface NonGrataDTO {
   organization: string;
   reason: string;
   dateFlagged: string;
+  createdByName: string | null;
 }
 
 export interface GateScanLogDTO {

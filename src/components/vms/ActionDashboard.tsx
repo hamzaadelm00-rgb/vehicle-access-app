@@ -373,8 +373,17 @@ export function ActionDashboard({
           <div className="px-6 py-2.5 bg-blue-50/70 border-b border-blue-100 text-xs text-blue-800 flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 shrink-0" />
             <span>
-              Viewing in <strong>{userRoleLabel}</strong> mode. Approval and rejection actions
-              require Administrator privileges.
+              {userRole === "EMPLOYEE" ? (
+                <>
+                  Viewing in <strong>{userRoleLabel}</strong> mode — showing only your own submitted
+                  vehicle applications.
+                </>
+              ) : (
+                <>
+                  Viewing in <strong>{userRoleLabel}</strong> mode. Approval and rejection actions
+                  require Administrator privileges.
+                </>
+              )}
             </span>
           </div>
         )}

@@ -49,13 +49,17 @@ export async function POST(
     existing.permitNumber ||
     `VMS-2026-${String(appId).padStart(4, "0")}`;
 
+  const now = new Date();
   const updated = await prisma.vehicleApplication.update({
     where: { appId },
     data: {
       status: ApplicationStatus.APPROVED,
       permitNumber,
       approvedByUserId: user.id,
-      approvedAt: new Date(),
+      approvedAt: now,
+      reviewedByName: user.fullName,
+      reviewedAt: now,
+      rejectionReason: null,
     },
   });
 

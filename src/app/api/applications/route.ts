@@ -112,6 +112,7 @@ function buildExpiryWhere(
 export async function GET(request: Request) {
   const auth = await requireApiAuth();
   if (auth.errorResponse) return auth.errorResponse;
+  const { user } = auth;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -127,6 +128,20 @@ export async function GET(request: Request) {
 
     const { todayStr, in30DaysStr } = getUtcDateBounds();
     const conditions: Prisma.VehicleApplicationWhereInput[] = [];
+
+    const employeeScope: Prisma.VehicleApplicationWhereInput | null =
+      user.role === "EMPLOYEE"
+        ? {
+            OR: [
+              { submittedByUserId: user.id },
+              { email: { equals: user.email, mode: "insensitive" } },
+            ],
+          }
+        : null;
+
+    if (employeeScope) {
+      conditions.push(employeeScope);
+    }
 
     if (statusParam === "pending") {
       conditions.push({ status: ApplicationStatus.PENDING_SECURITY_CLEARANCE });
@@ -171,8 +186,14 @@ export async function GET(request: Request) {
     const where: Prisma.VehicleApplicationWhereInput =
       conditions.length > 0 ? { AND: conditions } : {};
 
-    const expiredSummaryWhere = buildExpiryWhere("expired", todayStr, in30DaysStr)!;
-    const expiringSummaryWhere = buildExpiryWhere("expiring30", todayStr, in30DaysStr)!;
+    const scopeWhere = (extra?: Prisma.VehicleApplicationWhereInput): Prisma.VehicleApplicationWhereInput => {
+      if (employeeScope && extra) return { AND: [employeeScope, extra] };
+      if (employeeScope) return employeeScope;
+      return extra ?? {};
+    };
+
+    const expiredSummaryWhere = scopeWhere(buildExpiryWhere("expired", todayStr, in30DaysStr)!);
+    const expiringSummaryWhere = scopeWhere(buildExpiryWhere("expiring30", todayStr, in30DaysStr)!);
 
     const [
       records,
@@ -190,12 +211,12 @@ export async function GET(request: Request) {
       }),
       prisma.vehicleApplication.count({ where }),
       prisma.vehicleApplication.count({
-        where: { status: ApplicationStatus.PENDING_SECURITY_CLEARANCE },
+        where: scopeWhere({ status: ApplicationStatus.PENDING_SECURITY_CLEARANCE }),
       }),
       prisma.vehicleApplication.count({
-        where: { status: ApplicationStatus.APPROVED },
+        where: scopeWhere({ status: ApplicationStatus.APPROVED }),
       }),
-      prisma.vehicleApplication.count(),
+      prisma.vehicleApplication.count({ where: scopeWhere() }),
       prisma.vehicleApplication.count({ where: expiredSummaryWhere }),
       prisma.vehicleApplication.count({ where: expiringSummaryWhere }),
     ]);

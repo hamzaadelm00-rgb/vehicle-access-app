@@ -55,6 +55,9 @@ export function serializeApplication(record: VehicleApplication): ApplicationDTO
     documentsPdfFileId: record.documentsPdfFileId,
     vehiclePhotoName: record.vehiclePhotoName,
     vehiclePhotoFileId: record.vehiclePhotoFileId,
+    rejectionReason: record.rejectionReason ?? null,
+    reviewedByName: record.reviewedByName ?? null,
+    reviewedAt: record.reviewedAt ? formatDisplayTimestamp(record.reviewedAt) : null,
   };
 }
 
@@ -70,5 +73,6 @@ export function serializeNonGrata(record: NonGrataEntry): NonGrataDTO {
     organization: record.organization,
     reason: record.reason,
     dateFlagged: record.dateFlagged,
+    createdByName: record.createdByName ?? null,
   };
 }
